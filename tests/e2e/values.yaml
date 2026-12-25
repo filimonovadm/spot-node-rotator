@@ -1,5 +1,6 @@
 # Every node is old enough at once, so the test does not wait for 20 hours.
 image:
+  repository: spot-node-rotator
   tag: dev
   pullPolicy: Never
 selector: test/spot=true

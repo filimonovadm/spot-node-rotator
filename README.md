@@ -53,13 +53,20 @@ make e2e    # the same as a test
 
 ## Install
 
-Build the image, push it to your registry, and start with a dry run. It changes nothing
-and writes to the log what it would do. Every line has the mark `DRY RUN`.
+Start with a dry run. It changes nothing and writes to the log what it would do. Every line has the
+mark `DRY RUN`.
 
 ```sh
-helm install spot-node-rotator ./chart -n spot-node-rotator --create-namespace \
-  --set image.repository=<your-registry>/spot-node-rotator --set image.tag=0.1.0 \
-  --set dryRun=true
+helm install spot-node-rotator oci://ghcr.io/filimonovadm/charts/spot-node-rotator \
+  --version 0.1.0 -n spot-node-rotator --create-namespace --set dryRun=true
+```
+
+Read the log. If you like the plan, turn it on:
+
+```sh
+kubectl -n spot-node-rotator logs deployment/spot-node-rotator
+helm upgrade spot-node-rotator oci://ghcr.io/filimonovadm/charts/spot-node-rotator \
+  --version 0.1.0 -n spot-node-rotator --set dryRun=false
 ```
 
 All settings are in [values.yaml](chart/values.yaml). To protect one node, add the annotation

@@ -1,5 +1,5 @@
 image:
-  repository: spot-node-rotator
+  repository: ghcr.io/filimonovadm/spot-node-rotator
   tag: ""  # defaults to appVersion
   pullPolicy: IfNotPresent
 
