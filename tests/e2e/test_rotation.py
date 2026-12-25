@@ -7,6 +7,7 @@ import secrets
 import subprocess
 import time
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -79,8 +80,8 @@ def _hash() -> str | None:
     return hashlib.sha256(USER_KUBECONFIG.read_bytes()).hexdigest()
 
 
-@pytest.fixture
-def cluster(tmp_path: Path) -> Iterator[Cluster]:
+@contextmanager
+def temporary_cluster(tmp_path: Path) -> Iterator[Cluster]:
     before = _hash()
     kubeconfig = tmp_path / "kubeconfig"
     kubeconfig.touch(mode=0o600)
@@ -98,6 +99,12 @@ def cluster(tmp_path: Path) -> Iterator[Cluster]:
     finally:
         cluster.run("k3d", "cluster", "delete", cluster.name)
         assert _hash() == before, "~/.kube/config was changed"
+
+
+@pytest.fixture
+def cluster(tmp_path: Path) -> Iterator[Cluster]:
+    with temporary_cluster(tmp_path) as cluster:
+        yield cluster
 
 
 def container(name: str, *command: str, **extra: Any) -> dict[str, Any]:
@@ -189,7 +196,8 @@ def requests(cluster: Cluster) -> tuple[int, int]:
     return (int(log[1]), int(log[2])) if log[:1] == ["total"] else (0, 0)
 
 
-def test_service_keeps_working_while_its_node_is_emptied(cluster: Cluster) -> None:
+def prepare(cluster: Cluster) -> None:
+    """Start the service on the node that will be emptied, the client and the rotator."""
     cluster.run("kubectl", "apply", "-f", "-", stdin=manifests(cluster))
     # k3s runs one DNS pod that stops at once. Give it what every service needs to move without
     # errors: a second replica, a budget (see manifests) and a pause before it stops.
@@ -211,6 +219,10 @@ def test_service_keeps_working_while_its_node_is_emptied(cluster: Cluster) -> No
         "--set-string", r"selector=test/spot=true",
     )  # fmt: skip
     wait_until("client gets answers", lambda: requests(cluster)[0] > 20)
+
+
+def test_service_keeps_working_while_its_node_is_emptied(cluster: Cluster) -> None:
+    prepare(cluster)
     ok_before, failed_before = requests(cluster)
 
     cluster.run("kubectl", "label", "node", cluster.spot, "test/spot=true")

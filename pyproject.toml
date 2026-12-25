@@ -36,12 +36,12 @@ line-length = 100
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "S", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-# Tests use plain asserts and call k3d and docker from PATH.
-"tests/**" = ["S101", "S603", "S607"]
+# Tests and the demo use plain asserts and call k3d and docker from PATH.
+"{tests,examples}/**" = ["S101", "S603", "S607"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "examples"]
 mypy_path = ["src", "tests"]
 explicit_package_bases = true
 untyped_calls_exclude = ["kubernetes"]

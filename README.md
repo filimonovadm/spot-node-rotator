@@ -5,6 +5,8 @@
 **Use cheap spot nodes in Kubernetes without broken requests.**
 This controller moves pods off a spot node before the cloud stops it.
 
+![Two web pods move to another node, and no request fails](docs/demo.gif)
+
 In the [live test](tests/e2e/test_rotation.py), a service gets requests all the time while its node
 is emptied. Result of the last four runs: **2251 requests, 0 failed**.
 
@@ -41,7 +43,8 @@ its built-in autoscaler. For other clouds, change the node label and the age.
 You need Docker, [uv](https://docs.astral.sh/uv/), k3d, kubectl and Helm.
 
 ```sh
-make e2e   # creates a small local cluster, runs the live test, deletes the cluster
+make demo   # the picture above: creates a small local cluster and deletes it at the end
+make e2e    # the same as a test
 ```
 
 ## Install
