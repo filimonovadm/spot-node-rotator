@@ -1,0 +1,6 @@
+apiVersion: v2
+name: spot-node-rotator
+description: Moves pods off spot Kubernetes nodes before the cloud stops them
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

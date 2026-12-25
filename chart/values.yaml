@@ -1,0 +1,28 @@
+image:
+  repository: spot-node-rotator
+  tag: ""  # defaults to appVersion
+  pullPolicy: IfNotPresent
+
+# Label of the spot nodes. Other nodes are never touched.
+selector: yandex.cloud/preemptible=true
+# Start to empty a node at this age. The cloud stops it after 22-24 hours.
+maxAgeHours: 20
+# How many nodes to empty at the same time.
+maxParallel: 1
+# After this many seconds a stuck node no longer holds back the next one.
+drainTimeout: 900
+# Seconds between checks.
+interval: 30
+# Only write to the log what would be done. Start with this.
+dryRun: false
+
+# Put the rotator on a normal node if you have one.
+nodeSelector: {}
+tolerations: []
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 96Mi
+  limits:
+    memory: 256Mi

@@ -1,0 +1,72 @@
+# spot-node-rotator
+
+[![CI](https://github.com/filimonovadm/spot-node-rotator/actions/workflows/ci.yml/badge.svg)](https://github.com/filimonovadm/spot-node-rotator/actions/workflows/ci.yml)
+
+**Use cheap spot nodes in Kubernetes without broken requests.**
+This controller moves pods off a spot node before the cloud stops it.
+
+In the [live test](tests/e2e/test_rotation.py), a service gets requests all the time while its node
+is emptied. Result of the last four runs: **2251 requests, 0 failed**.
+
+## The problem
+
+Spot nodes (Yandex Cloud calls them "preemptible") are much cheaper than normal nodes. But when the
+cloud stops a node, users see errors. So teams go back to normal nodes and pay more.
+
+## Why it happens
+
+- Yandex Cloud stops every spot machine
+  [after 24 hours or earlier](https://yandex.cloud/en/docs/compute/concepts/preemptible-vm).
+- When a node shuts down, Kubernetes can still send requests to its pods. This is a
+  [known open bug](https://github.com/kubernetes/kubernetes/issues/116965).
+- A normal pod eviction does not have this bug. But nobody evicts the pods in time.
+
+## The solution
+
+The controller does it in time:
+
+1. It finds a spot node that is 20 hours old.
+2. It closes the node for new pods.
+3. It evicts the pods and respects every PodDisruptionBudget.
+4. The cluster autoscaler adds a new node if pods need one, and removes the empty node.
+5. Then the next node. One at a time.
+
+Jobs are not evicted: they get the time that is left to finish.
+
+It uses only the Kubernetes API. It needs no cloud keys. It is made for Yandex Managed Kubernetes and
+its built-in autoscaler. For other clouds, change the node label and the age.
+
+## Try it
+
+You need Docker, [uv](https://docs.astral.sh/uv/), k3d, kubectl and Helm.
+
+```sh
+make e2e   # creates a small local cluster, runs the live test, deletes the cluster
+```
+
+## Install
+
+Build the image, push it to your registry, and start with a dry run. It only writes to the log.
+
+```sh
+helm install spot-node-rotator ./chart -n spot-node-rotator --create-namespace \
+  --set image.repository=<your-registry>/spot-node-rotator --set image.tag=0.1.0 \
+  --set dryRun=true
+```
+
+All settings are in [values.yaml](chart/values.yaml). To protect one node, add the annotation
+`spot-node-rotator/skip: "true"`.
+
+## Limits
+
+- The cloud can stop a node early, without waiting for 24 hours. This controller cannot prevent that.
+- To move without errors, a service needs two or more replicas, a PodDisruptionBudget and a short
+  `preStop` pause. This includes the cluster DNS: our test failed until DNS had all three.
+- Tested on k3d. Not tested in a real cloud yet.
+
+## Inside
+
+Python, strict types, unit tests, a live test in CI, a Helm chart with minimal rights, Prometheus
+metrics, an image scan. The main logic is one file: [rotator.py](src/spot_node_rotator/rotator.py).
+
+MIT license.
