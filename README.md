@@ -7,8 +7,8 @@ This controller moves pods off a spot node before the cloud stops it.
 
 ![Two web pods move to another node, and no request fails](docs/demo.gif)
 
-In the [live test](tests/e2e/test_rotation.py), a service gets requests all the time while its node
-is emptied. Result of the last four runs: **2251 requests, 0 failed**.
+The [live test](tests/e2e/test_rotation.py) runs in CI: a service gets hundreds of requests while its
+node is emptied. The test fails if **one** request fails.
 
 ## The problem
 
@@ -33,7 +33,11 @@ The controller does it in time:
 4. The cluster autoscaler adds a new node if pods need one, and removes the empty node.
 5. Then the next node. One at a time.
 
-Jobs are not evicted: they get the time that is left to finish.
+Some pods are not evicted. They can use the time that is left to finish:
+
+- pods of a Job;
+- pods without a controller, because nothing would create them again;
+- pods with the annotation `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"`.
 
 It uses only the Kubernetes API. It needs no cloud keys. It is made for Yandex Managed Kubernetes and
 its built-in autoscaler. For other clouds, change the node label and the age.
@@ -49,7 +53,8 @@ make e2e    # the same as a test
 
 ## Install
 
-Build the image, push it to your registry, and start with a dry run. It only writes to the log.
+Build the image, push it to your registry, and start with a dry run. It changes nothing
+and writes to the log what it would do. Every line has the mark `DRY RUN`.
 
 ```sh
 helm install spot-node-rotator ./chart -n spot-node-rotator --create-namespace \
@@ -59,6 +64,18 @@ helm install spot-node-rotator ./chart -n spot-node-rotator --create-namespace \
 
 All settings are in [values.yaml](chart/values.yaml). To protect one node, add the annotation
 `spot-node-rotator/skip: "true"`.
+
+## Metrics
+
+Port 8080, path `/metrics`. All names start with `spot_node_rotator_`.
+
+| Metric | Meaning |
+|---|---|
+| `oldest_node_age_seconds` | Age of the oldest spot node. Alert if it is over 22 hours |
+| `draining_nodes` | Nodes that are being emptied or are already empty |
+| `rotations_total` | Nodes that the rotator started to empty |
+| `evictions_total` | Evictions by `result`: `accepted`, `refused` by a budget, `failed` |
+| `last_success_timestamp_seconds` | Time of the last loop without errors |
 
 ## Limits
 

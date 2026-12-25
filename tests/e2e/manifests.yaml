@@ -1,0 +1,109 @@
+# A service with everything it needs to move without errors, a client that calls it all the time,
+# and a job that must be left to finish.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      terminationGracePeriodSeconds: 5
+      affinity:
+        nodeAffinity:
+          # Both pods start on the spot node. "Preferred" lets them move later.
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - {key: test/role, operator: In, values: [spot]}
+      containers:
+        - name: web
+          image: spot-node-rotator:dev
+          command: [/app/.venv/bin/python, -m, http.server, "8000", --directory, /app/.venv/bin]
+          readinessProbe:
+            httpGet: {path: /, port: 8000}
+            initialDelaySeconds: 3
+          lifecycle:
+            preStop:
+              sleep: {seconds: 3}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector: {app: web}
+  ports:
+    - port: 8000
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: web}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: coredns
+  namespace: kube-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {k8s-app: kube-dns}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: batch
+spec:
+  template:
+    metadata:
+      labels: {app: batch}
+    spec:
+      restartPolicy: Never
+      nodeSelector: {test/role: spot}
+      containers:
+        - name: work
+          image: spot-node-rotator:dev
+          command: [/app/.venv/bin/python, -c, "import time; time.sleep(600)"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: client
+spec:
+  selector:
+    matchLabels: {app: client}
+  template:
+    metadata:
+      labels: {app: client}
+    spec:
+      terminationGracePeriodSeconds: 1
+      nodeSelector: {test/role: client}
+      containers:
+        - name: client
+          image: spot-node-rotator:dev
+          command:
+            - /app/.venv/bin/python
+            - -c
+            - |
+              import time, urllib.request
+              ok = failed = 0
+              while True:
+                  try:
+                      urllib.request.urlopen("http://web:8000/", timeout=2).read()
+                      ok += 1
+                  except Exception as error:
+                      failed += 1
+                      print("error", time.strftime("%H:%M:%S"), error, flush=True)
+                  print("total", ok, failed, flush=True)
+                  time.sleep(0.05)

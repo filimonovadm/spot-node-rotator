@@ -1,0 +1,7 @@
+# Every node is old enough at once, so the test does not wait for 20 hours.
+image:
+  tag: dev
+  pullPolicy: Never
+selector: test/spot=true
+maxAgeHours: 0.001
+interval: 1

@@ -1,0 +1,23 @@
+# One server, a "spot" node and a node for the client.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+servers: 1
+agents: 2
+options:
+  k3d:
+    wait: true
+    timeout: 120s
+    disableLoadbalancer: true
+  # Never touch the kubeconfig of the user.
+  kubeconfig:
+    updateDefaultKubeconfig: false
+    switchCurrentContext: false
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik,servicelb,metrics-server,local-storage
+        nodeFilters: [server:*]
+    nodeLabels:
+      - label: test/role=spot
+        nodeFilters: [agent:0]
+      - label: test/role=client
+        nodeFilters: [agent:1]
